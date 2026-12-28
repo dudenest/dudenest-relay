@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Video playback without the session token in the URL.** `POST /files/{id}/ticket` returns a ticket for reading that one file for 2 hours, used as `GET /files/{id}?ticket=…`. `?token=` still works for older web builds and will be removed.
+
 ### Changed
 - **LAN discovery prototype prepared.** Relay serves unauthenticated `GET /pairing/info` with safe public metadata only, and installer/provisioning advertises `_dudenest-relay._tcp` via Avahi/mDNS with `path=/pairing/info` for future local pairing.
 - **Remote-Hand Chrome first-run surfaces are suppressed.** The Chrome launcher now passes `--no-first-run`, `--no-default-browser-check`, notification/discovery/translate disables, and the FSM can dismiss the Chrome Welcome screen if it still appears.
