@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 - **Video playback without the session token in the URL.** `POST /files/{id}/ticket` returns a ticket for reading that one file for 2 hours, used as `GET /files/{id}?ticket=…`. `?token=` still works for older web builds and will be removed.
+- **No default JWT secret.** A relay without a configured secret now rejects every token instead of falling back to a built-in development value.
+- **The master key is read from `RELAY_KEY`.** The systemd unit no longer passes `--key`, so the key is not visible in the process list. `--key` still works for existing units.
+- **Removed the `diagnose.yml` and `rotate-secrets.yml` workflows.** Both targeted the retired Swarm service.
 
 ### Changed
 - **LAN discovery prototype prepared.** Relay serves unauthenticated `GET /pairing/info` with safe public metadata only, and installer/provisioning advertises `_dudenest-relay._tcp` via Avahi/mDNS with `path=/pairing/info` for future local pairing.
