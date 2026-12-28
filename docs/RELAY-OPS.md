@@ -243,7 +243,7 @@ Old route (BROKEN): Cloudflare → 82.6.132.243 (Virgin Media, DC-HFX, DYNAMIC) 
 **NOT a secret**: Per-user GDrive tokens — stored at runtime in `relay_maps` volume per user.
 
 Secrets are created automatically by `deploy-swarm` CI job (idempotent — skip if exists).
-To rotate: use `.github/workflows/rotate-secrets.yml` (workflow_dispatch).
+The relay no longer runs in Swarm, so there is no rotation workflow. Values live in `/etc/dudenest/relay.env` on each relay VM.
 
 ---
 
@@ -315,13 +315,9 @@ docker service ps dudenest-relay_relay
 
 ## Secrets Rotation
 
-```bash
-# Via GitHub Actions UI (no SSH needed):
-# Actions → Rotate Docker Secrets → Run workflow
-# Select: relay_key | relay_jwt_secret | relay_gdrive_client_secret | all
-```
+Edit `/etc/dudenest/relay.env` on the relay VM and restart `dudenest-relay`. `jwt_secret.txt` in the same directory, if present, takes precedence over `JWT_SECRET` in `relay.env`. For relay-poc, change the GitHub secret first: the deploy job in `build.yml` rewrites `relay.env` from GitHub Secrets on every push to `main`.
 
-**WARNING**: Rotating `relay_key` invalidates all encrypted data in relay_maps. Only rotate if key is compromised.
+**RELAY_KEY** encrypts only the state backup sent to the hub, not user files. Keep the old key: backups made before the change can be read only with it. The key is read from the `RELAY_KEY` environment variable, so do not pass it as `--key` on the command line, where it shows up in the process list.
 
 ---
 
@@ -391,7 +387,6 @@ dudenest-relay/
   deploy/relay-stack.yml      ← Swarm stack (secrets, volumes, constraints)
   .github/workflows/
     build.yml                 ← CI/CD: test → docker → deploy-swarm → release
-    rotate-secrets.yml        ← Secret rotation (workflow_dispatch)
     backup-volumes.yml        ← Volume backup (cron 6h)
     disaster-recovery.yml     ← Full DR pipeline
 

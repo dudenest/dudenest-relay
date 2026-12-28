@@ -12,7 +12,6 @@ ExecStartPre=-/usr/local/bin/relay update
 ExecStart=/usr/local/bin/relay serve \
   --display :99 \
   --listen 0.0.0.0:8086 \
-  --key ${RELAY_KEY} \
   --config-dir /etc/dudenest \
   --map-store /var/lib/dudenest/maps \
   --client-secret /etc/dudenest/gdrive_client_secret.json
