@@ -1,0 +1,68 @@
+# Rules and local setup: .githooks/README.md
+name: No AI signatures
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review_comment:
+    types: [created, edited]
+
+permissions: {}
+
+jobs:
+  commits: # pushed commits cannot be rewritten here, so a signature fails the check
+    if: github.event_name == 'push' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .githooks
+          persist-credentials: false
+      - run: .githooks/test.sh
+      - name: Check messages and authors of the pushed commits
+        run: |
+          bad=0; total=$(jq '.commits | length' "$GITHUB_EVENT_PATH")
+          for ((i = 0; i < total; i++)); do
+            get() { jq -r ".commits[$i].$1 // \"\"" "$GITHUB_EVENT_PATH"; }
+            id=$(get id); get message > msg; cp msg clean; .githooks/commit-msg clean 2> /dev/null
+            cmp -s msg clean || { echo "::error::${id:0:7}: AI signature in the commit message"; diff msg clean || true; bad=1; }
+            for who in author committer; do
+              .githooks/commit-msg --identity "$(get $who.name)" "$(get $who.email)" || { echo "::error::${id:0:7}: the $who is an AI tool"; bad=1; }
+            done
+          done
+          echo "Checked $total commit(s)."
+          [ $bad = 0 ] || echo "Fix on your branch: git config core.hooksPath .githooks && git rebase origin/${{ github.event.repository.default_branch }} --exec 'git commit --amend --no-edit' (add --reset-author when the author is an AI tool)"
+          exit $bad
+
+  texts: # descriptions and comments are cleaned in place; forks and Dependabot get a read-only token
+    if: >-
+      github.event_name != 'push' && github.actor != 'dependabot[bot]' &&
+      (github.event_name == 'issue_comment' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .githooks
+          persist-credentials: false
+      - name: Remove signatures from the description or comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ github.event_name == 'issue_comment' && format('issues/comments/{0}', github.event.comment.id) || github.event_name == 'pull_request_review_comment' && format('pulls/comments/{0}', github.event.comment.id) || format('pulls/{0}', github.event.pull_request.number) }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/$TARGET" --jq '.body // ""' > body
+          cp body clean; .githooks/commit-msg clean
+          if cmp -s body clean; then echo "$TARGET: clean"; exit 0; fi
+          jq -Rs '{body: .}' clean | gh api -X PATCH "repos/$GITHUB_REPOSITORY/$TARGET" --input - --silent
+          echo "$TARGET: signatures removed"
