@@ -450,7 +450,7 @@ func runServe(cmd *cobra.Command, args []string) error {
 	mux.HandleFunc("/pairing/info", makePairingInfoHandler(authConfigDir, cfg.Backup.PublicURL)) // public LAN discovery metadata only; no secrets
 	mux.HandleFunc("/relay/bootstrap", makeBootstrapHandler(authConfigDir))                      // ZT provisioner delivers creds via ZT network
 	mux.HandleFunc("/files", requireAuthWithReg(lr, fs.handleList))
-	mux.HandleFunc("/files/", requireAuthWithReg(lr, fs.handleFile))
+	mux.HandleFunc("/files/", withFileTicket(lr, fs.handleDownload, requireAuthWithReg(lr, fs.handleFile)))
 	mux.HandleFunc("/admin/version", requireAuthWithReg(lr, fs.handleAdminVersion)) // Flutter Update screen — read current + latest release info
 	mux.HandleFunc("/admin/update", requireAuthWithReg(lr, fs.handleAdminUpdate))   // Flutter Update screen — trigger immediate self-update + restart
 	// Method 3 (Remote-Hand): manager is created before standby loop so first-account assisted login works while /files is still 503.
@@ -786,6 +786,8 @@ func (fs *fileServer) handleFile(w http.ResponseWriter, r *http.Request) {
 		fs.handlePreview(w, r, strings.TrimSuffix(path, "/preview"))
 	case strings.HasSuffix(path, "/meta") && (r.Method == http.MethodGet || r.Method == http.MethodPatch):
 		fs.handleMeta(w, r, strings.TrimSuffix(path, "/meta"))
+	case strings.HasSuffix(path, "/ticket") && r.Method == http.MethodPost:
+		handleFileTicket(w, r, strings.TrimSuffix(path, "/ticket"))
 	case strings.HasSuffix(path, "/map") && r.Method == http.MethodGet:
 		fs.handleGetMap(w, r, strings.TrimSuffix(path, "/map"))
 	case path != "" && r.Method == http.MethodGet:
