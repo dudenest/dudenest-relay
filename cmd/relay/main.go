@@ -40,7 +40,7 @@ func main() {
 		Use:   "relay",
 		Short: "dudenest-relay — encrypted block storage with erasure coding",
 	}
-	root.PersistentFlags().StringVar(&masterKey, "key", "", "master key hex (32 bytes) or password")
+	root.PersistentFlags().StringVar(&masterKey, "key", "", "master key hex (32 bytes) or password; prefer the RELAY_KEY env var, because arguments are visible in the process list")
 	root.PersistentFlags().StringVar(&relayConfigPath, "config", "", "path to relay.json config file (default: ~/.config/dudenest/relay.json)")
 	root.PersistentFlags().StringVar(&storePath, "map-store", "/tmp/dudenest-maps", "path for FileMap storage")
 	root.PersistentFlags().StringVar(&provider, "provider", "auto", "cloud provider: auto, local, mega, gdrive")
@@ -68,13 +68,17 @@ func main() {
 }
 
 func getKey() ([]byte, error) {
-	if masterKey == "" {
-		return nil, fmt.Errorf("--key required")
+	secret := masterKey
+	if secret == "" {
+		secret = os.Getenv("RELAY_KEY") // set by EnvironmentFile=relay.env in the systemd unit
 	}
-	if len(masterKey) == 64 { // hex encoded 32 bytes
-		return hex.DecodeString(masterKey)
+	if secret == "" {
+		return nil, fmt.Errorf("master key missing: set RELAY_KEY or pass --key")
 	}
-	key := crypto.DeriveKeyFromPassword(masterKey, "dudenest-relay-salt-v1")
+	if len(secret) == 64 { // hex encoded 32 bytes
+		return hex.DecodeString(secret)
+	}
+	key := crypto.DeriveKeyFromPassword(secret, "dudenest-relay-salt-v1")
 	return key, nil
 }
 

@@ -248,7 +248,7 @@ func shouldReplaceOAuth(path string) bool {
 // Call at startup after configDir is known, before any JWT validation occurs.
 func LoadJWTSecret(configDir string) {
 	data, err := os.ReadFile(filepath.Join(configDir, jwtSecretFile))
-	if err != nil { return } // file missing = not yet bootstrapped, use env var (dev-secret or JWT_SECRET)
+	if err != nil { return } // file missing = not yet bootstrapped, use JWT_SECRET from env (if unset, every token is rejected)
 	s := strings.TrimSpace(string(data))
 	if s == "" { return }
 	auth.SetJWTSecret(s)
